@@ -2,6 +2,7 @@ package df.digitalfix_ms_catalog.repository;
 
 import df.digitalfix_ms_catalog.model.repuesto.Repuesto;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -21,12 +22,9 @@ public interface RepuestoRepository extends JpaRepository<Repuesto, Long> {
     @Query(value = "SELECT SEQ_CODIGO_REPUESTO.NEXTVAL FROM DUAL", nativeQuery = true)
     long siguienteCorrelativoCodigo();
 
+    // Carga de CatalogoEnCache: el proveedor viene en la misma consulta (la marca del portal sale de él).
+    @EntityGraph(attributePaths = "proveedor")
     List<Repuesto> findAllByOrderByNombreAsc();
-
-    List<Repuesto> findByActivoTrueOrderByNombreAsc();
-
-    @Query("select r from Repuesto r where r.stockDisponible <= r.stockMinimo order by r.stockDisponible asc")
-    List<Repuesto> findBajoStockMinimo();
 
     /**
      * Bloqueo pesimista (SELECT ... FOR UPDATE) de los repuestos de un lote de stock: dos órdenes

@@ -15,6 +15,8 @@ import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -49,7 +51,10 @@ public class SecurityConfig {
     @Value("${AZURE_CLIENT_ID}")
     private String clientId;
 
-    @Value("${CORS_ALLOWED_ORIGINS:http://localhost:4200}")
+    @Value("${LOCAL_JWT_SECRET:DigitalFixLocalSecretKey2026ParaTecnicosYClientesMin32Chars!}")
+    private String localJwtSecret;
+
+    @Value("${CORS_ALLOWED_ORIGINS:http://localhost:4200,http://localhost:5173}")
     private List<String> corsAllowedOrigins;
 
     @Bean
@@ -65,12 +70,24 @@ public class SecurityConfig {
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                        /** CATÁLOGO – consulta */
-                        .requestMatchers(HttpMethod.GET, "/api/catalog/**").hasAnyRole("ADMIN", "SUPERVISOR")
+                        /** ENDPOINTS PÚBLICOS / B2C (Portal Cliente y Vendedores) */
+                        .requestMatchers(HttpMethod.GET, "/api/catalog/products/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/catalog/products/stock/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/catalog/stock/verify-and-hold", "/api/catalog/stock/release-hold").permitAll()
+
+                        /** CATÁLOGO DE SERVICIOS Y REPUESTOS – lectura pública para consulta */
+                        .requestMatchers(HttpMethod.GET, "/api/catalog/services", "/api/catalog/services/**")
+                                .permitAll()
+
+                        /** REPUESTOS – vitrina del portal de clientes: activos, sin token */
+                        .requestMatchers(catalogoActivoPublico("/api/catalog/repuestos")).permitAll()
+
+                        /** CATÁLOGO – consulta general de repuestos */
+                        .requestMatchers(HttpMethod.GET, "/api/catalog/**").hasAnyRole("ADMIN", "SUPERVISOR", "TECNICO")
 
                         /** STOCK – salidas y devoluciones al operar una orden de trabajo */
                         .requestMatchers(HttpMethod.POST, "/api/catalog/stock/salidas", "/api/catalog/stock/devoluciones")
-                                .hasAnyRole("ADMIN", "SUPERVISOR")
+                                .hasAnyRole("ADMIN", "SUPERVISOR", "TECNICO")
 
                         /** CATÁLOGO – CRUD de repuestos y reposición de stock */
                         .requestMatchers("/api/catalog/**").hasRole("ADMIN")
@@ -89,6 +106,15 @@ public class SecurityConfig {
                         .authenticationEntryPoint(jsonSecurityErrorHandler)
                         .accessDeniedHandler(jsonSecurityErrorHandler))
                 .build();
+    }
+
+    /**
+     * Vitrina del portal de clientes: GET de {@code path} con {@code soloActivos=true}, sin token.
+     * Sin ese parámetro (mantención, inactivos, bajo stock) la ruta sigue exigiendo rol.
+     */
+    private static RequestMatcher catalogoActivoPublico(String path) {
+        RequestMatcher get = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, path);
+        return request -> get.matches(request) && "true".equals(request.getParameter("soloActivos"));
     }
 
     // SUPERADMIN hereda los permisos de todos los roles del caso (misma
@@ -138,6 +164,13 @@ public class SecurityConfig {
 
         jwtDecoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefault(), issuerValidator, audienceValidator));
-        return jwtDecoder;
+
+        javax.crypto.spec.SecretKeySpec secretKey = new javax.crypto.spec.SecretKeySpec(
+                localJwtSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256");
+        NimbusJwtDecoder localDecoder = NimbusJwtDecoder.withSecretKey(secretKey).build();
+
+        return token -> token.startsWith("eyJhbGciOiJIUzI1Ni")
+                ? localDecoder.decode(token)
+                : jwtDecoder.decode(token);
     }
 }
