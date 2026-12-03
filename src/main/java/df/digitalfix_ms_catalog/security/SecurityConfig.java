@@ -51,6 +51,9 @@ public class SecurityConfig {
     @Value("${AZURE_CLIENT_ID}")
     private String clientId;
 
+    @Value("${LOCAL_JWT_SECRET:DigitalFixLocalSecretKey2026ParaTecnicosYClientesMin32Chars!}")
+    private String localJwtSecret;
+
     @Value("${CORS_ALLOWED_ORIGINS:http://localhost:4200,http://localhost:5173}")
     private List<String> corsAllowedOrigins;
 
@@ -80,11 +83,11 @@ public class SecurityConfig {
                         .requestMatchers(catalogoActivoPublico("/api/catalog/repuestos")).permitAll()
 
                         /** CATÁLOGO – consulta general de repuestos */
-                        .requestMatchers(HttpMethod.GET, "/api/catalog/**").hasAnyRole("ADMIN", "SUPERVISOR")
+                        .requestMatchers(HttpMethod.GET, "/api/catalog/**").hasAnyRole("ADMIN", "SUPERVISOR", "TECNICO")
 
                         /** STOCK – salidas y devoluciones al operar una orden de trabajo */
                         .requestMatchers(HttpMethod.POST, "/api/catalog/stock/salidas", "/api/catalog/stock/devoluciones")
-                                .hasAnyRole("ADMIN", "SUPERVISOR")
+                                .hasAnyRole("ADMIN", "SUPERVISOR", "TECNICO")
 
                         /** CATÁLOGO – CRUD de repuestos y reposición de stock */
                         .requestMatchers("/api/catalog/**").hasRole("ADMIN")
@@ -161,6 +164,13 @@ public class SecurityConfig {
 
         jwtDecoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefault(), issuerValidator, audienceValidator));
-        return jwtDecoder;
+
+        javax.crypto.spec.SecretKeySpec secretKey = new javax.crypto.spec.SecretKeySpec(
+                localJwtSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256");
+        NimbusJwtDecoder localDecoder = NimbusJwtDecoder.withSecretKey(secretKey).build();
+
+        return token -> token.startsWith("eyJhbGciOiJIUzI1Ni")
+                ? localDecoder.decode(token)
+                : jwtDecoder.decode(token);
     }
 }
