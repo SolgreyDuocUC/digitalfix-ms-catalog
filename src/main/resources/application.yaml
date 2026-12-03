@@ -13,8 +13,8 @@ spring:
       - optional:file:../.env[.properties]
 
   datasource:
-    # Definida en .env, ej: jdbc:oracle:thin:@<alias>_low?TNS_ADMIN=./wallet
-    url: ${SPRING_DATASOURCE_URL:${DB_URL:jdbc:oracle:thin:@clx44joct2djmlz9_low?TNS_ADMIN=./wallet}}
+    # Definida en .env, ej: jdbc:oracle:thin:@<alias>_tp?TNS_ADMIN=./wallet
+    url: ${SPRING_DATASOURCE_URL:${DB_URL:jdbc:oracle:thin:@clx44joct2djmlz9_tp?TNS_ADMIN=./wallet}}
     username: ${SPRING_DATASOURCE_USERNAME:${DB_USERNAME:ADMIN}}
     password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:GCAm7DF1520.}}
     driver-class-name: oracle.jdbc.OracleDriver

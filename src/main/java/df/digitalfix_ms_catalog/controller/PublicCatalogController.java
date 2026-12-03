@@ -8,6 +8,8 @@ import df.digitalfix_ms_catalog.dto.b2c.VerifyAndHoldResponse;
 import df.digitalfix_ms_catalog.model.repuesto.Repuesto;
 import df.digitalfix_ms_catalog.repository.RepuestoRepository;
 import df.digitalfix_ms_catalog.service.StockService;
+import df.digitalfix_ms_catalog.service.cache.CatalogoEnCache;
+import df.digitalfix_ms_catalog.service.cache.RepuestoEnCache;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -27,6 +29,7 @@ public class PublicCatalogController {
 
     private final RepuestoRepository repuestoRepository;
     private final StockService stockService;
+    private final CatalogoEnCache catalogo;
 
     @GetMapping
     @Operation(summary = "Listado de repuestos para el portal cliente",
@@ -36,9 +39,10 @@ public class PublicCatalogController {
             @RequestParam(required = false) String categoria,
             @RequestParam(required = false, defaultValue = "false") boolean soloEnStock) {
 
-        List<ProductoCatalogoDTO> productos = repuestoRepository.findAll().stream()
-                .filter(Repuesto::isActivo)
-                .map(r -> ProductoCatalogoDTO.from(r, stockService.stockReservado(r.getIdRepuesto())))
+        List<ProductoCatalogoDTO> productos = catalogo.repuestos().stream()
+                .filter(RepuestoEnCache::activo)
+                .map(RepuestoEnCache::producto)
+                .map(p -> p.conStockReservado(stockService.stockReservado(p.id())))
                 .filter(p -> !soloEnStock || p.disponible())
                 .filter(p -> categoria == null || categoria.isBlank()
                         || p.categoria().equalsIgnoreCase(categoria.trim())
@@ -56,9 +60,9 @@ public class PublicCatalogController {
     @Operation(summary = "Listar categorías disponibles",
             description = "Devuelve las categorías de productos eléctricos homologados SEC disponibles para filtros en el portal cliente.")
     public ResponseEntity<List<String>> listarCategorias() {
-        List<String> categorias = repuestoRepository.findAll().stream()
-                .filter(Repuesto::isActivo)
-                .map(ProductoCatalogoDTO::inferirCategoria)
+        List<String> categorias = catalogo.repuestos().stream()
+                .filter(RepuestoEnCache::activo)
+                .map(r -> r.producto().categoria())
                 .distinct()
                 .sorted()
                 .toList();

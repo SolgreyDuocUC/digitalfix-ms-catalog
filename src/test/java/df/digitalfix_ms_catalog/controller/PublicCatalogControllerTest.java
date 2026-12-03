@@ -7,6 +7,8 @@ import df.digitalfix_ms_catalog.model.enums.UnidadMedida;
 import df.digitalfix_ms_catalog.model.repuesto.Repuesto;
 import df.digitalfix_ms_catalog.repository.RepuestoRepository;
 import df.digitalfix_ms_catalog.service.StockService;
+import df.digitalfix_ms_catalog.service.cache.CatalogoEnCache;
+import df.digitalfix_ms_catalog.service.cache.RepuestoEnCache;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,6 +34,9 @@ class PublicCatalogControllerTest {
 
     @Mock
     private StockService stockService;
+
+    @Mock
+    private CatalogoEnCache catalogo;
 
     @InjectMocks
     private PublicCatalogController controller;
@@ -59,7 +64,7 @@ class PublicCatalogControllerTest {
 
     @Test
     void listarProductosB2C_RetornaTodosLosActivos() {
-        when(repuestoRepository.findAll()).thenReturn(List.of(repuestoTablero, repuestoCable, repuestoSinStock));
+        when(catalogo.repuestos()).thenReturn(enCache(repuestoTablero, repuestoCable, repuestoSinStock));
         when(stockService.stockReservado(any())).thenReturn(0);
 
         ResponseEntity<List<ProductoCatalogoDTO>> response = controller.listarProductosB2C(null, null, false);
@@ -70,7 +75,7 @@ class PublicCatalogControllerTest {
 
     @Test
     void listarProductosB2C_FiltraPorCategoria() {
-        when(repuestoRepository.findAll()).thenReturn(List.of(repuestoTablero, repuestoCable, repuestoSinStock));
+        when(catalogo.repuestos()).thenReturn(enCache(repuestoTablero, repuestoCable, repuestoSinStock));
         when(stockService.stockReservado(any())).thenReturn(0);
 
         ResponseEntity<List<ProductoCatalogoDTO>> response = controller.listarProductosB2C(null, "Tableros & Fuerza", false);
@@ -82,7 +87,7 @@ class PublicCatalogControllerTest {
 
     @Test
     void listarProductosB2C_FiltraSoloEnStock() {
-        when(repuestoRepository.findAll()).thenReturn(List.of(repuestoTablero, repuestoCable, repuestoSinStock));
+        when(catalogo.repuestos()).thenReturn(enCache(repuestoTablero, repuestoCable, repuestoSinStock));
         when(stockService.stockReservado(any())).thenReturn(0);
 
         ResponseEntity<List<ProductoCatalogoDTO>> response = controller.listarProductosB2C(null, null, true);
@@ -92,8 +97,22 @@ class PublicCatalogControllerTest {
     }
 
     @Test
+    void listarProductosB2C_DescuentaLasReservasSobreLaCopiaEnCache() {
+        when(catalogo.repuestos()).thenReturn(enCache(repuestoTablero, repuestoCable));
+        when(stockService.stockReservado(1L)).thenReturn(10);
+        when(stockService.stockReservado(2L)).thenReturn(3);
+
+        List<ProductoCatalogoDTO> productos = controller.listarProductosB2C(null, null, false).getBody();
+
+        assertThat(productos).extracting(ProductoCatalogoDTO::nombre, ProductoCatalogoDTO::stock, ProductoCatalogoDTO::disponible)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("Tablero de distribución 12 polos", 0, false),
+                        org.assertj.core.groups.Tuple.tuple("Cable THHN 2,5 mm²", 5, true));
+    }
+
+    @Test
     void listarCategorias_RetornaCategoriasUnicas() {
-        when(repuestoRepository.findAll()).thenReturn(List.of(repuestoTablero, repuestoCable, repuestoSinStock));
+        when(catalogo.repuestos()).thenReturn(enCache(repuestoTablero, repuestoCable, repuestoSinStock));
 
         ResponseEntity<List<String>> response = controller.listarCategorias();
 
@@ -128,5 +147,9 @@ class PublicCatalogControllerTest {
         assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
         assertThat(response.getBody().exitoso()).isTrue();
         assertThat(response.getBody().tokenReserva()).isEqualTo("HOLD-TEST");
+    }
+
+    private static List<RepuestoEnCache> enCache(Repuesto... repuestos) {
+        return java.util.Arrays.stream(repuestos).map(RepuestoEnCache::from).toList();
     }
 }

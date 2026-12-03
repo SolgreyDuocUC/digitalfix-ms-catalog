@@ -24,11 +24,6 @@ public record ProductoCatalogoDTO(
         String marca
 ) {
     public static ProductoCatalogoDTO from(Repuesto repuesto) {
-        return from(repuesto, 0);
-    }
-
-    public static ProductoCatalogoDTO from(Repuesto repuesto, int stockReservado) {
-        int stockEfectivo = Math.max(0, repuesto.getStockDisponible() - stockReservado);
         return new ProductoCatalogoDTO(
                 repuesto.getIdRepuesto(),
                 repuesto.getCodigo(),
@@ -36,12 +31,29 @@ public record ProductoCatalogoDTO(
                 repuesto.getDescripcion(),
                 inferirCategoria(repuesto),
                 repuesto.getPrecioUnitario(),
-                stockEfectivo,
-                repuesto.isActivo() && stockEfectivo > 0,
+                repuesto.getStockDisponible(),
+                repuesto.isActivo() && repuesto.getStockDisponible() > 0,
                 repuesto.getUnidadMedida().name(),
                 true, // Todos los repuestos de DigitalFix son homologados bajo normativa SEC oficial
                 determinarMarca(repuesto)
         );
+    }
+
+    public static ProductoCatalogoDTO from(Repuesto repuesto, int stockReservado) {
+        return from(repuesto).conStockReservado(stockReservado);
+    }
+
+    /**
+     * El mismo producto descontando lo reservado en carritos. Las reservas viven en memoria y cambian
+     * a cada rato, por eso se aplican sobre la copia del catálogo en caché y no se guardan en ella.
+     */
+    public ProductoCatalogoDTO conStockReservado(int stockReservado) {
+        if (stockReservado <= 0) {
+            return this;
+        }
+        int stockEfectivo = Math.max(0, stock - stockReservado);
+        return new ProductoCatalogoDTO(id, codigo, nombre, descripcion, categoria, precio,
+                stockEfectivo, disponible && stockEfectivo > 0, unidadMedida, certificacionSEC, marca);
     }
 
     public static String inferirCategoria(Repuesto repuesto) {

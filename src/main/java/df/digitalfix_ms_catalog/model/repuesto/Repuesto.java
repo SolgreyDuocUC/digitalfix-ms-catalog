@@ -7,6 +7,7 @@ import df.digitalfix_ms_catalog.model.common.SanitizadorTexto;
 import df.digitalfix_ms_catalog.model.enums.TipoMovimiento;
 import df.digitalfix_ms_catalog.model.enums.UnidadMedida;
 import df.digitalfix_ms_catalog.model.exception.StockInsuficienteException;
+import df.digitalfix_ms_catalog.service.cache.CatalogoCacheListener;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import lombok.AccessLevel;
@@ -26,6 +27,7 @@ import java.util.Objects;
  * Un repuesto ya movido no se borra: se desactiva y deja de poder consumirse.
  */
 @Entity
+@EntityListeners(CatalogoCacheListener.class)
 @Table(name = "REPUESTO",
         uniqueConstraints = @UniqueConstraint(name = "UK_REPUESTO_CODIGO", columnNames = "CODIGO"))
 @Getter

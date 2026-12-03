@@ -9,13 +9,17 @@ import df.digitalfix_ms_catalog.repository.MovimientoStockRepository;
 import df.digitalfix_ms_catalog.repository.RepuestoRepository;
 import df.digitalfix_ms_catalog.security.UsuarioActual;
 import df.digitalfix_ms_catalog.service.RepuestoService;
+import df.digitalfix_ms_catalog.service.cache.CatalogoEnCache;
+import df.digitalfix_ms_catalog.service.cache.RepuestoEnCache;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 
 // CRUD del catálogo de repuestos. El stock no se edita aquí: lo mueve StockService.
 @Service
@@ -28,6 +32,7 @@ public class RepuestoServiceImpl implements RepuestoService {
 
     private final RepuestoRepository repuestoRepository;
     private final MovimientoStockRepository movimientoStockRepository;
+    private final CatalogoEnCache catalogo;
 
     @Override
     @Transactional
@@ -45,17 +50,14 @@ public class RepuestoServiceImpl implements RepuestoService {
     /** {@code soloActivos}: lo que se puede agregar a una orden. {@code bajoStock}: lo que hay que reponer. */
     @Override
     public List<RepuestoResponse> listar(boolean soloActivos, boolean bajoStock) {
-        List<Repuesto> repuestos;
+        Stream<RepuestoResponse> repuestos = catalogo.repuestos().stream()
+                .map(RepuestoEnCache::repuesto)
+                .filter(r -> !soloActivos || r.activo());
         if (bajoStock) {
-            repuestos = repuestoRepository.findBajoStockMinimo().stream()
-                    .filter(r -> !soloActivos || r.isActivo())
-                    .toList();
-        } else if (soloActivos) {
-            repuestos = repuestoRepository.findByActivoTrueOrderByNombreAsc();
-        } else {
-            repuestos = repuestoRepository.findAllByOrderByNombreAsc();
+            repuestos = repuestos.filter(RepuestoResponse::bajoStockMinimo)
+                    .sorted(Comparator.comparingInt(RepuestoResponse::stockDisponible));
         }
-        return repuestos.stream().map(RepuestoResponse::from).toList();
+        return repuestos.toList();
     }
 
     @Override

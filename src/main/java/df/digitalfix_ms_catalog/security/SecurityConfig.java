@@ -15,6 +15,8 @@ import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -74,6 +76,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/catalog/services", "/api/catalog/services/**")
                                 .permitAll()
 
+                        /** REPUESTOS – vitrina del portal de clientes: activos, sin token */
+                        .requestMatchers(catalogoActivoPublico("/api/catalog/repuestos")).permitAll()
+
                         /** CATÁLOGO – consulta general de repuestos */
                         .requestMatchers(HttpMethod.GET, "/api/catalog/**").hasAnyRole("ADMIN", "SUPERVISOR")
 
@@ -98,6 +103,15 @@ public class SecurityConfig {
                         .authenticationEntryPoint(jsonSecurityErrorHandler)
                         .accessDeniedHandler(jsonSecurityErrorHandler))
                 .build();
+    }
+
+    /**
+     * Vitrina del portal de clientes: GET de {@code path} con {@code soloActivos=true}, sin token.
+     * Sin ese parámetro (mantención, inactivos, bajo stock) la ruta sigue exigiendo rol.
+     */
+    private static RequestMatcher catalogoActivoPublico(String path) {
+        RequestMatcher get = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, path);
+        return request -> get.matches(request) && "true".equals(request.getParameter("soloActivos"));
     }
 
     // SUPERADMIN hereda los permisos de todos los roles del caso (misma

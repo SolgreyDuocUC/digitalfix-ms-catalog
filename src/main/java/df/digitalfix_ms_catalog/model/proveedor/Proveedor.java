@@ -3,6 +3,7 @@ package df.digitalfix_ms_catalog.model.proveedor;
 import df.digitalfix_ms_catalog.model.common.EntidadAuditable;
 import df.digitalfix_ms_catalog.model.common.SanitizadorTexto;
 import df.digitalfix_ms_catalog.model.enums.TipoProveedor;
+import df.digitalfix_ms_catalog.service.cache.CatalogoCacheListener;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -20,6 +21,7 @@ import java.util.Objects;
  * distinguiendo su especialidad (REPUESTOS, SERVICIOS o MIXTO).
  */
 @Entity
+@EntityListeners(CatalogoCacheListener.class)
 @Table(name = "PROVEEDOR",
         uniqueConstraints = {
                 @UniqueConstraint(name = "UK_PROVEEDOR_RUT", columnNames = "RUT"),

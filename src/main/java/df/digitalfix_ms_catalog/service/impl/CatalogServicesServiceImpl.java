@@ -11,6 +11,8 @@ import df.digitalfix_ms_catalog.repository.MovimientoStockRepository;
 import df.digitalfix_ms_catalog.repository.RepuestoRepository;
 import df.digitalfix_ms_catalog.security.UsuarioActual;
 import df.digitalfix_ms_catalog.service.CatalogServicesService;
+import df.digitalfix_ms_catalog.service.cache.CatalogoEnCache;
+import df.digitalfix_ms_catalog.service.cache.RepuestoEnCache;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -33,14 +35,13 @@ public class CatalogServicesServiceImpl implements CatalogServicesService {
 
     private final RepuestoRepository repuestoRepository;
     private final MovimientoStockRepository movimientoStockRepository;
+    private final CatalogoEnCache catalogo;
 
     @Override
     public Page<CatalogServiceResponse> listar(String categoria, String search, boolean soloActivos, Pageable pageable) {
-        List<Repuesto> todos = repuestoRepository.findAll();
-
-        List<CatalogServiceResponse> filtrados = todos.stream()
-                .filter(r -> !soloActivos || r.isActivo())
-                .map(CatalogServiceResponse::from)
+        List<CatalogServiceResponse> filtrados = catalogo.repuestos().stream()
+                .filter(r -> !soloActivos || r.activo())
+                .map(RepuestoEnCache::servicio)
                 .filter(s -> categoria == null || categoria.isBlank()
                         || s.categoria().equalsIgnoreCase(categoria.trim())
                         || s.categoria().toLowerCase().contains(categoria.trim().toLowerCase()))
